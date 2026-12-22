@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radix Sort – Step-by-Step Visualizer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: {
+              950: '#070b14',
+              900: '#0a0f1e',
+              850: '#0f172a',
+              800: '#162038',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0a0f1e;
+      color: #f1f5f9;
+      background-image:
+        radial-gradient(circle at 12% 10%, rgba(59, 130, 246, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(139, 92, 246, 0.18), transparent 38%),
+        radial-gradient(circle at 50% 85%, rgba(99, 102, 241, 0.12), transparent 42%);
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+
+    /* Glassmorphism panels */
+    .glass {
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(99, 102, 241, 0.24);
+      box-shadow: 0 20px 45px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .glass-strong {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(139, 92, 246, 0.32);
+      box-shadow: 0 24px 60px rgba(2, 6, 23, 0.65), 0 0 32px rgba(99, 102, 241, 0.08);
+    }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #60a5fa 0%, #818cf8 48%, #c084fc 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6 0%, #6366f1 50%, #8b5cf6 100%);
+      box-shadow: 0 8px 24px rgba(99, 102, 241, 0.38);
+      transition: all 0.22s ease;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(139, 92, 246, 0.5);
+      filter: brightness(1.08);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      transition: all 0.2s ease;
+    }
+    .btn-secondary:hover:not(:disabled) {
+      background: rgba(51, 65, 85, 0.9);
+      border-color: rgba(99, 102, 241, 0.5);
+      transform: translateY(-1px);
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* Highlighted digit glow */
+    .digit-active {
+      color: #fde047;
+      background: rgba(245, 158, 11, 0.22);
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      border-radius: 0.375rem;
+      padding: 0 0.2rem;
+      text-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.3);
+      display: inline-block;
+      animation: pulseGlow 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.28); }
+      50% { box-shadow: 0 0 16px rgba(251, 191, 36, 0.65); }
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(12px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop {
+      animation: popIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes confettiFall {
+      0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(220px) rotate(540deg); opacity: 0; }
+    }
+    .confetti-piece {
+      position: absolute;
+      width: 8px;
+      height: 14px;
+      border-radius: 2px;
+      animation: confettiFall 2.2s ease-out forwards;
+      pointer-events: none;
+    }
+
+    /* Animated bar transitions */
+    .sort-bar {
+      transition: height 0.55s cubic-bezier(0.22, 1, 0.36, 1), background 0.35s ease, transform 0.35s ease;
+    }
+
+    /* Bucket active border */
+    .bucket-active {
+      border-color: rgba(56, 189, 248, 0.55) !important;
+      background: rgba(14, 165, 233, 0.08) !important;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+    }
+
+    /* Custom range slider */
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(71, 85, 105, 0.65);
+      outline: none;
+    }
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+      cursor: pointer;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.7);
+    }
+
+    /* Syntax Highlighting for Python */
+    .py-kw { color: #c084fc; font-weight: 600; }
+    .py-fn { color: #60a5fa; font-weight: 600; }
+    .py-num { color: #fbbf24; }
+    .py-str { color: #34d399; }
+    .py-bi { color: #38bdf8; }
+    .py-op { color: #94a3b8; }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-indigo-500/40 selection:text-white">
+
+  <!-- Sticky Navigation Bar -->
+  <nav class="sticky top-0 z-50 border-b border-indigo-500/20 bg-navy-900/80 backdrop-blur-xl">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <a href="#top" class="flex items-center gap-2.5 font-extrabold tracking-tight text-white">
+        <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/30 text-sm font-mono">
+          RS
+        </span>
+        <span class="text-base sm:text-lg">Radix<span class="gradient-text">Visualizer</span></span>
+      </a>
+      <div class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+        <a href="#visualizer" class="hover:text-white transition">Visualizer</a>
+        <a href="#custom-section" class="hover:text-white transition">Try Your Own</a>
+        <a href="#algorithm" class="hover:text-white transition">Algorithm</a>
+        <a href="#python-code" class="hover:text-white transition">Python Code</a>
+        <a href="#explanation" class="hover:text-white transition">Explanation</a>
+      </div>
+      <a href="#custom-section" class="btn-secondary px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white">
+        Custom Input
+      </a>
+    </div>
+  </nav>
+
+  <!-- 1. HERO / INTRODUCTION -->
+  <header id="top" class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-24 text-center">
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300 text-xs sm:text-sm font-semibold mb-6">
+      <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+      Interactive Step-by-Step Learning
+    </div>
+
+    <h1 class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-white leading-tight">
+      RADIX SORT <span class="gradient-text">VISUALIZER</span>
+    </h1>
+
+    <p class="mt-5 text-lg sm:text-2xl text-slate-300 max-w-2xl mx-auto font-normal leading-relaxed">
+      "Let's understand Radix Sort by sorting numbers step by step!"
+    </p>
+
+    <!-- Default Example Number Cards -->
+    <div class="mt-10 max-w-4xl mx-auto">
+      <p class="text-xs uppercase tracking-widest text-indigo-300/90 font-semibold mb-4">
+        Example Array
+      </p>
+      <div class="flex flex-wrap justify-center gap-3 sm:gap-4" id="hero-array">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <div class="mt-10 flex flex-wrap justify-center gap-4">
+      <button
+        id="start-learning-btn"
+        class="btn-primary px-8 py-4 rounded-2xl text-base sm:text-lg font-bold text-white inline-flex items-center gap-2.5"
+      >
+        <span>Start Learning</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 14l-7 7m0 0l-7-7m7 7V3" />
+        </svg>
+      </button>
+      <a
+        href="#python-code"
+        class="btn-secondary px-7 py-4 rounded-2xl text-base font-semibold text-slate-100 inline-flex items-center gap-2"
+      >
+        <span>View Python Code</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-20 pb-24">
+
+    <!-- 2. INTERACTIVE STEP-BY-STEP VISUALIZER (DEFAULT EXAMPLE) -->
+    <section id="visualizer" class="scroll-mt-24">
+      <div class="text-center mb-8">
+        <span class="text-xs font-bold uppercase tracking-widest text-cyan-400">Practical Example</span>
+        <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Step-by-Step Visualization</h2>
+        <p class="mt-2 text-slate-300 max-w-2xl mx-auto">
+          We sort the numbers by checking <span class="text-amber-300 font-semibold">one digit at a time</span>, starting from the <span class="text-cyan-300 font-semibold">right side</span> (Ones place).
+        </p>
+      </div>
+
+      <div id="main-visualizer-mount" class="glass-strong rounded-3xl p-5 sm:p-8"></div>
+    </section>
+
+    <!-- 3. TRY YOUR OWN NUMBERS (CUSTOM INPUT SECTION) -->
+    <section id="custom-section" class="scroll-mt-24">
+      <div class="glass-strong rounded-3xl p-6 sm:p-8 border border-purple-500/35">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-widest text-purple-400">Interactive Sandbox</span>
+            <h2 class="mt-1 text-3xl sm:text-4xl font-extrabold text-white">Try Your Own Numbers</h2>
+            <p class="mt-1 text-slate-300 text-sm sm:text-base">
+              Enter any non-negative integers separated by commas to watch Radix Sort dynamically!
+            </p>
+          </div>
+        </div>
+
+        <!-- Input Bar -->
+        <div class="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
+          <input
+            id="custom-input"
+            type="text"
+            placeholder="e.g., 45, 12, 89, 3, 100, 56, 7"
+            class="flex-1 px-4 py-3.5 rounded-2xl bg-navy-950/90 border border-indigo-400/30 text-white placeholder-slate-500 font-mono text-sm sm:text-base focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-400/25 transition"
+          />
+          <div class="flex flex-wrap gap-2.5">
+            <button id="btn-sort-custom" class="btn-primary px-6 py-3.5 rounded-2xl font-bold text-white text-sm sm:text-base">
+              Sort My Numbers
+            </button>
+            <button id="btn-random-custom" class="btn-secondary px-5 py-3.5 rounded-2xl font-semibold text-cyan-300 text-sm sm:text-base">
+              Use Random Numbers
+            </button>
+            <button id="btn-clear-custom" class="btn-secondary px-5 py-3.5 rounded-2xl font-semibold text-slate-300 text-sm sm:text-base">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Validation Error Message -->
+        <div id="custom-error" class="hidden mt-4 px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-sm font-medium flex items-center gap-2.5">
+          <svg class="w-5 h-5 shrink-0 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span id="custom-error-text"></span>
+        </div>
+
+        <!-- Summary Stats (Shown after valid input) -->
+        <div id="custom-stats" class="hidden mt-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="rounded-2xl bg-navy-950/70 border border-slate-700/60 p-4">
+            <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Original Count</div>
+            <div id="stat-count" class="mt-1 text-2xl font-extrabold text-white font-mono">0</div>
+          </div>
+          <div class="rounded-2xl bg-navy-950/70 border border-slate-700/60 p-4">
+            <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Maximum Number</div>
+            <div id="stat-max" class="mt-1 text-2xl font-extrabold text-cyan-400 font-mono">0</div>
+          </div>
+          <div class="rounded-2xl bg-navy-950/70 border border-slate-700/60 p-4">
+            <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Digit Passes Required</div>
+            <div id="stat-passes" class="mt-1 text-2xl font-extrabold text-purple-400 font-mono">0</div>
+          </div>
+        </div>
+
+        <!-- Custom Visualizer Mount -->
+        <div id="custom-visualizer-mount" class="mt-6"></div>
+      </div>
+    </section>
+
+    <!-- 4. SIMPLE ALGORITHM CARD -->
+    <section id="algorithm" class="scroll-mt-24">
+      <div class="text-center mb-8">
+        <span class="text-xs font-bold uppercase tracking-widest text-indigo-400">Easy Steps</span>
+        <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Simple Algorithm</h2>
+      </div>
+
+      <div class="glass rounded-3xl p-6 sm:p-8 max-w-4xl mx-auto">
+        <div class="flex items-center gap-3 pb-5 mb-6 border-b border-slate-700/60">
+          <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center text-white font-bold">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+          </span>
+          <h3 class="text-xl sm:text-2xl font-bold text-white">Algorithm: Radix Sort</h3>
+        </div>
+
+        <ol class="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-slate-200 text-sm sm:text-base">
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-blue-500/20 text-blue-300 font-mono text-xs font-bold flex items-center justify-center">1</span>
+            <span><strong>Step 1:</strong> Start.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-blue-500/20 text-blue-300 font-mono text-xs font-bold flex items-center justify-center">2</span>
+            <span><strong>Step 2:</strong> Read the array of numbers.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 font-mono text-xs font-bold flex items-center justify-center">3</span>
+            <span><strong>Step 3:</strong> Find the maximum number in the array.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 font-mono text-xs font-bold flex items-center justify-center">4</span>
+            <span><strong>Step 4:</strong> Set the digit position to 1 (ones place).</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-purple-500/20 text-purple-300 font-mono text-xs font-bold flex items-center justify-center">5</span>
+            <span><strong>Step 5:</strong> Extract the current digit from each number.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-purple-500/20 text-purple-300 font-mono text-xs font-bold flex items-center justify-center">6</span>
+            <span><strong>Step 6:</strong> Apply stable Counting Sort based on the extracted digit.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-300 font-mono text-xs font-bold flex items-center justify-center">7</span>
+            <span><strong>Step 7:</strong> Multiply the digit position by 10.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-300 font-mono text-xs font-bold flex items-center justify-center">8</span>
+            <span><strong>Step 8:</strong> Repeat Steps 5–7 until all digits of the maximum number are processed.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold flex items-center justify-center">9</span>
+            <span><strong>Step 9:</strong> Display the sorted array.</span>
+          </li>
+          <li class="flex items-start gap-3 p-3.5 rounded-2xl bg-navy-950/60 border border-slate-700/50">
+            <span class="shrink-0 w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 font-mono text-xs font-bold flex items-center justify-center">10</span>
+            <span><strong>Step 10:</strong> Stop.</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 5. PYTHON PROGRAM & 6. PROGRAM OUTPUT -->
+    <section id="python-code" class="scroll-mt-24">
+      <div class="text-center mb-8">
+        <span class="text-xs font-bold uppercase tracking-widest text-blue-400">Implementation</span>
+        <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Python Program &amp; Output</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <!-- Python Code Card -->
+        <div class="lg:col-span-2 glass rounded-3xl overflow-hidden">
+          <div class="flex items-center justify-between px-5 py-3.5 bg-navy-950/90 border-b border-slate-700/60">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+              <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+              <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+              <span class="ml-2 font-mono text-xs sm:text-sm text-slate-300">radix_sort.py</span>
+            </div>
+            <button
+              id="copy-code-btn"
+              class="btn-secondary px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span id="copy-code-text">Copy Code</span>
+            </button>
+          </div>
+          <div class="p-5 overflow-x-auto bg-[#070b14]">
+            <pre class="font-mono text-xs sm:text-sm leading-relaxed text-slate-200"><code><span class="py-kw">def</span> <span class="py-fn">counting_sort</span>(arr, exp):
+    n <span class="py-op">=</span> <span class="py-bi">len</span>(arr)
+    output <span class="py-op">=</span> [<span class="py-num">0</span>] <span class="py-op">*</span> n
+    count <span class="py-op">=</span> [<span class="py-num">0</span>] <span class="py-op">*</span> <span class="py-num">10</span>
+
+    <span class="py-kw">for</span> num <span class="py-kw">in</span> arr:
+        digit <span class="py-op">=</span> (num <span class="py-op">//</span> exp) <span class="py-op">%</span> <span class="py-num">10</span>
+        count[digit] <span class="py-op">+=</span> <span class="py-num">1</span>
+
+    <span class="py-kw">for</span> i <span class="py-kw">in</span> <span class="py-bi">range</span>(<span class="py-num">1</span>, <span class="py-num">10</span>):
+        count[i] <span class="py-op">+=</span> count[i <span class="py-op">-</span> <span class="py-num">1</span>]
+
+    <span class="py-kw">for</span> i <span class="py-kw">in</span> <span class="py-bi">range</span>(n <span class="py-op">-</span> <span class="py-num">1</span>, <span class="py-op">-</span><span class="py-num">1</span>, <span class="py-op">-</span><span class="py-num">1</span>):
+        digit <span class="py-op">=</span> (arr[i] <span class="py-op">//</span> exp) <span class="py-op">%</span> <span class="py-num">10</span>
+        output[count[digit] <span class="py-op">-</span> <span class="py-num">1</span>] <span class="py-op">=</span> arr[i]
+        count[digit] <span class="py-op">-=</span> <span class="py-num">1</span>
+
+    <span class="py-kw">for</span> i <span class="py-kw">in</span> <span class="py-bi">range</span>(n):
+        arr[i] <span class="py-op">=</span> output[i]
+
+
+<span class="py-kw">def</span> <span class="py-fn">radix_sort</span>(arr):
+    <span class="py-kw">if</span> <span class="py-kw">not</span> arr:
+        <span class="py-kw">return</span> arr
+    max_num <span class="py-op">=</span> <span class="py-bi">max</span>(arr)
+    exp <span class="py-op">=</span> <span class="py-num">1</span>
+
+    <span class="py-kw">while</span> max_num <span class="py-op">//</span> exp <span class="py-op">&gt;</span> <span class="py-num">0</span>:
+        <span class="py-fn">counting_sort</span>(arr, exp)
+        exp <span class="py-op">*=</span> <span class="py-num">10</span>
+
+    <span class="py-kw">return</span> arr
+
+
+numbers <span class="py-op">=</span> [<span class="py-num">170</span>, <span class="py-num">45</span>, <span class="py-num">75</span>, <span class="py-num">90</span>, <span class="py-num">802</span>, <span class="py-num">24</span>, <span class="py-num">2</span>, <span class="py-num">66</span>]
+<span class="py-bi">print</span>(<span class="py-str">"Original Array:"</span>, numbers)
+<span class="py-fn">radix_sort</span>(numbers)
+<span class="py-bi">print</span>(<span class="py-str">"Sorted Array:"</span>, numbers)</code></pre>
+          </div>
+        </div>
+
+        <!-- Program Output Terminal Card -->
+        <div class="glass rounded-3xl overflow-hidden">
+          <div class="px-5 py-3.5 bg-navy-950/90 border-b border-slate-700/60 flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            </svg>
+            <span class="font-mono text-xs sm:text-sm text-emerald-300 font-semibold">Program Output</span>
+          </div>
+          <div class="p-5 font-mono text-xs sm:text-sm bg-[#070b14] space-y-4">
+            <div>
+              <div class="text-slate-400 mb-1">Original Array:</div>
+              <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700/60 text-amber-300 break-words">
+                [170, 45, 75, 90, 802, 24, 2, 66]
+              </div>
+            </div>
+            <div>
+              <div class="text-slate-400 mb-1">Sorted Array:</div>
+              <div class="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 font-semibold break-words">
+                [2, 24, 45, 66, 75, 90, 170, 802]
+              </div>
+            </div>
+            <div class="text-[11px] text-slate-500 pt-2 border-t border-slate-800">
+              Process finished with exit code 0
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. CODE EXPLANATION -->
+    <section id="explanation" class="scroll-mt-24">
+      <div class="text-center mb-8">
+        <span class="text-xs font-bold uppercase tracking-widest text-emerald-400">Simple English</span>
+        <h2 class="mt-2 text-3xl sm:text-4xl font-extrabold text-white">Code Explanation</h2>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="glass rounded-2xl p-5 hover:border-indigo-400/60 transition">
+          <code class="text-sm font-mono font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg">counting_sort()</code>
+          <p class="mt-3 text-slate-300 text-sm">Sorts numbers according to the current digit.</p>
+        </div>
+        <div class="glass rounded-2xl p-5 hover:border-indigo-400/60 transition">
+          <code class="text-sm font-mono font-bold text-amber-300 bg-amber-500/10 px-2.5 py-1 rounded-lg">exp = 1</code>
+          <p class="mt-3 text-slate-300 text-sm">Starts with the ones place.</p>
+        </div>
+        <div class="glass rounded-2xl p-5 hover:border-indigo-400/60 transition">
+          <code class="text-sm font-mono font-bold text-cyan-300 bg-cyan-500/10 px-2.5 py-1 rounded-lg">(num // exp) % 10</code>
+          <p class="mt-3 text-slate-300 text-sm">Extracts the required digit.</p>
+        </div>
+        <div class="glass rounded-2xl p-5 hover:border-indigo-400/60 transition">
+          <code class="text-sm font-mono font-bold text-purple-300 bg-purple-500/10 px-2.5 py-1 rounded-lg">count[digit] += 1</code>
+          <p class="mt-3 text-slate-300 text-sm">Counts how many times each digit appears.</p>
+        </div>
+        <div class="glass rounded-2xl p-5 hover:border-indigo-400/60 transition">
+          <code class="text-sm font-mono font-bold text-pink-300 bg-pink-500/10 px-2.5 py-1 rounded-lg">max_num = max(arr)</code>
+          <p class="mt-3 text-slate-300 text-sm">Finds the largest number.</p>
+        </div>
+        <div class="glass rounded-2xl p-5 hover:border-indigo-400/60 transition">
+          <code class="text-sm font-mono font-bold text-indigo-300 bg-indigo-500/10 px-2.5 py-1 rounded-lg">exp *= 10</code>
+          <p class="mt-3 text-slate-300 text-sm">Moves to the next digit position.</p>
+        </div>
+        <div class="glass rounded-2xl p-5 hover:border-indigo-400/60 transition sm:col-span-2 lg:col-span-3">
+          <code class="text-sm font-mono font-bold text-emerald-300 bg-emerald-500/10 px-2.5 py-1 rounded-lg">radix_sort()</code>
+          <p class="mt-3 text-slate-300 text-sm">Repeats the sorting process until all digits are processed.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800/80 py-8 text-center text-sm text-slate-400">
+    <p>Radix Sort – Step-by-Step Visualizer &bull; Built for clear, visual learning.</p>
+  </footer>
+
+  <script>
+    // Default example array
+    const DEFAULT_ARRAY = [170, 45, 75, 90, 802, 24, 2, 66];
+
+    // Exact raw Python code for Copy button
+    const RAW_PYTHON_CODE = `def counting_sort(arr, exp):
+    n = len(arr)
+    output = [0] * n
+    count = [0] * 10
+
+    for num in arr:
+        digit = (num // exp) % 10
+        count[digit] += 1
+
+    for i in range(1, 10):
+        count[i] += count[i - 1]
+
+    for i in range(n - 1, -1, -1):
+        digit = (arr[i] // exp) % 10
+        output[count[digit] - 1] = arr[i]
+        count[digit] -= 1
+
+    for i in range(n):
+        arr[i] = output[i]
+
+
+def radix_sort(arr):
+    if not arr:
+        return arr
+    max_num = max(arr)
+    exp = 1
+
+    while max_num // exp > 0:
+        counting_sort(arr, exp)
+        exp *= 10
+
+    return arr
+
+
+numbers = [170, 45, 75, 90, 802, 24, 2, 66]
+print("Original Array:", numbers)
+radix_sort(numbers)
+print("Sorted Array:", numbers)`;
+
+    // Helper: Get human-readable place name for exp (1, 10, 100, ...)
+    function getPlaceName(exp) {
+      const names = {
+        1: 'ONES PLACE',
+        10: 'TENS PLACE',
+        100: 'HUNDREDS PLACE',
+        1000: 'THOUSANDS PLACE',
+        10000: 'TEN THOUSANDS PLACE',
+        100000: 'HUNDRED THOUSANDS PLACE',
+        1000000: 'MILLIONS PLACE',
+      };
+      return names[exp] || `10^${Math.round(Math.log10(exp))} PLACE`;
+    }
+
+    // Helper: Render a number with its current digit (at exp) highlighted
+    function formatNumberWithHighlight(num, exp) {
+      if (!exp) return `<span>${num}</span>`;
+      const str = String(num);
+      const posFromRight = Math.round(Math.log10(exp));
+      const idx = str.length - 1 - posFromRight;
+
+      if (idx < 0) {
+        // Implied leading zero for shorter numbers
+        return `<span class="digit-active" title="Leading zero">0</span><span>${str}</span>`;
+      }
+      const before = str.slice(0, idx);
+      const active = str[idx];
+      const after = str.slice(idx + 1);
+      return `${before}<span class="digit-active">${active}</span>${after}`;
+    }
+
+    // Actual dynamic Radix Sort step generator (stable Counting Sort per digit place)
+    function generateRadixSteps(inputArray, isCustom = false) {
+      const original = [...inputArray];
+      const maxNum = original.length ? Math.max(...original) : 0;
+      const steps = [];
+
+      // Step 0: Original Array
+      steps.push({
+        type: 'intro',
+        title: 'ORIGINAL ARRAY',
+        subtitle: maxNum === 0
+          ? 'All numbers are zero, so the array is already sorted!'
+          : 'We start with the unsorted array and check one digit at a time from the right.',
+        exp: null,
+        array: [...original],
+        extracted: [],
+        buckets: Array.from({ length: 10 }, () => []),
+        resultArray: [...original],
+        explanation: maxNum === 0
+          ? 'No digit passes are needed because every number is 0.'
+          : 'Click "Start Sorting" or "Next Step" to begin with the Ones place.',
+      });
+
+      // Handle all-zeros edge case directly without unnecessary passes
+      if (maxNum === 0) {
+        steps.push({
+          type: 'done',
+          title: 'SORTED RESULT',
+          subtitle: 'All numbers are zero.',
+          exp: null,
+          original: [...original],
+          array: [...original],
+          explanation: isCustom
+            ? 'Your numbers have been successfully sorted using Radix Sort!'
+            : 'Successfully Sorted! All numbers are now arranged in ascending order.',
+        });
+        return { steps, maxNum, passCount: 0 };
+      }
+
+      let current = [...original];
+      let exp = 1;
+      let passNum = 1;
+
+      while (Math.floor(maxNum / exp) > 0) {
+        const placeName = getPlaceName(exp);
+        const extracted = current.map((num) => ({
+          num,
+          digit: Math.floor(num / exp) % 10,
+        }));
+
+        // Build buckets 0-9 preserving relative order (stable)
+        const buckets = Array.from({ length: 10 }, () => []);
+        for (const item of extracted) {
+          buckets[item.digit].push(item.num);
+        }
+
+        // Stable Counting Sort to produce resultArray
+        const n = current.length;
+        const output = new Array(n).fill(0);
+        const count = new Array(10).fill(0);
+        for (let i = 0; i < n; i++) {
+          const digit = Math.floor(current[i] / exp) % 10;
+          count[digit]++;
+        }
+        for (let i = 1; i < 10; i++) {
+          count[i] += count[i - 1];
+        }
+        for (let i = n - 1; i >= 0; i--) {
+          const digit = Math.floor(current[i] / exp) % 10;
+          output[count[digit] - 1] = current[i];
+          count[digit]--;
+        }
+
+        const isLastPass = Math.floor(maxNum / (exp * 10)) === 0;
+        let explanation = '';
+        if (exp === 1) {
+          explanation = 'We arranged the numbers based on their last digit. Numbers having the same digit maintain their original order.';
+        } else if (exp === 10 && !isLastPass) {
+          explanation = 'Now we check the tens digit and rearrange the numbers while maintaining the order of numbers with equal digits.';
+        } else if (isLastPass) {
+          explanation = `Finally, we check the ${placeName.toLowerCase().replace(' place', '')} digit. After this pass, all numbers are sorted.`;
+        } else {
+          explanation = `Now we check the ${placeName.toLowerCase().replace(' place', '')} digit and rearrange the numbers while maintaining the order of equal digits.`;
+        }
+
+        // Sub-step A: Extract & Group into Buckets
+        steps.push({
+          type: 'pass',
+          phase: 'group',
+          passNum,
+          title: `PASS ${passNum} – ${placeName}`,
+          subtitle: `Checking the ${placeName.toLowerCase()} digit and grouping into buckets (0–9).`,
+          exp,
+          array: [...current],
+          extracted,
+          buckets: buckets.map((b) => [...b]),
+          resultArray: [...output],
+          explanation,
+        });
+
+        // Sub-step B: Rearrange / Collect Result
+        steps.push({
+          type: 'pass',
+          phase: 'collect',
+          passNum,
+          title: `PASS ${passNum} – ${placeName} (RESULT)`,
+          subtitle: `Collected numbers from buckets 0 to 9 in order.`,
+          exp,
+          array: [...output],
+          extracted,
+          buckets: buckets.map((b) => [...b]),
+          resultArray: [...output],
+          explanation,
+        });
+
+        current = [...output];
+        exp *= 10;
+        passNum++;
+      }
+
+      // Final celebration step
+      steps.push({
+        type: 'done',
+        title: 'FINAL OUTPUT',
+        subtitle: 'All digit places have been processed!',
+        exp: null,
+        original: [...original],
+        array: [...current],
+        explanation: isCustom
+          ? 'Your numbers have been successfully sorted using Radix Sort!'
+          : 'Successfully Sorted! All numbers are now arranged in ascending order.',
+      });
+
+      return { steps, maxNum, passCount: passNum - 1 };
+    }
+
+    // Reusable Visualizer Controller Class
+    class RadixVisualizer {
+      constructor(mountId, initialArray, options = {}) {
+        this.mount = document.getElementById(mountId);
+        this.isCustom = Boolean(options.isCustom);
+        this.speed = 1100; // ms per auto-play step
+        this.timer = null;
+        this.stepIndex = 0;
+        this.setArray(initialArray);
+      }
+
+      setArray(arr) {
+        this.stopAutoPlay();
+        this.original = [...arr];
+        const generated = generateRadixSteps(arr, this.isCustom);
+        this.steps = generated.steps;
+        this.maxNum = generated.maxNum;
+        this.passCount = generated.passCount;
+        this.stepIndex = 0;
+        this.render();
+      }
+
+      startSorting() {
+        this.stopAutoPlay();
+        if (this.stepIndex === 0 && this.steps.length > 1) {
+          this.stepIndex = 1;
+          this.render();
+        }
+        this.autoPlay();
+      }
+
+      nextStep() {
+        if (this.stepIndex < this.steps.length - 1) {
+          this.stepIndex++;
+          this.render();
+        } else {
+          this.stopAutoPlay();
+        }
+      }
+
+      prevStep() {
+        this.stopAutoPlay();
+        if (this.stepIndex > 0) {
+          this.stepIndex--;
+          this.render();
+        }
+      }
+
+      autoPlay() {
+        if (this.timer) return;
+        if (this.stepIndex >= this.steps.length - 1) {
+          this.stepIndex = 0;
+        }
+        this.updatePlayButtons(true);
+        this.timer = setInterval(() => {
+          if (this.stepIndex < this.steps.length - 1) {
+            this.stepIndex++;
+            this.render();
+          } else {
+            this.stopAutoPlay();
+          }
+        }, this.speed);
+      }
+
+      pause() {
+        this.stopAutoPlay();
+      }
+
+      stopAutoPlay() {
+        if (this.timer) {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+        this.updatePlayButtons(false);
+      }
+
+      reset() {
+        this.stopAutoPlay();
+        this.stepIndex = 0;
+        this.render();
+      }
+
+      setSpeed(ms) {
+        this.speed = ms;
+        if (this.timer) {
+          this.stopAutoPlay();
+          this.autoPlay();
+        }
+      }
+
+      updatePlayButtons(isPlaying) {
+        const playBtn = this.mount.querySelector('[data-action="autoplay"]');
+        const pauseBtn = this.mount.querySelector('[data-action="pause"]');
+        if (playBtn) playBtn.disabled = isPlaying;
+        if (pauseBtn) pauseBtn.disabled = !isPlaying;
+      }
+
+      triggerConfetti(container) {
+        const colors = ['#38bdf8', '#818cf8', '#c084fc', '#34d399', '#fbbf24', '#f472b6'];
+        for (let i = 0; i < 28; i++) {
+          const piece = document.createElement('span');
+          piece.className = 'confetti-piece';
+          piece.style.left = `${Math.random() * 100}%`;
+          piece.style.top = '-10px';
+          piece.style.backgroundColor = colors[i % colors.length];
+          piece.style.animationDelay = `${Math.random() * 0.6}s`;
+          piece.style.animationDuration = `${1.6 + Math.random() * 1}s`;
+          container.appendChild(piece);
+        }
+      }
+
+      render() {
+        const step = this.steps[this.stepIndex];
+        const total = this.steps.length;
+        const progressPct = total > 1 ? Math.round((this.stepIndex / (total - 1)) * 100) : 100;
+        const maxVal = Math.max(...this.original, 1);
+
+        // Build number cards HTML
+        const cardsHtml = step.array
+          .map((num, idx) => {
+            const highlighted = step.type === 'pass' && step.phase === 'group'
+              ? formatNumberWithHighlight(num, step.exp)
+              : `<span>${num}</span>`;
+            const cardBorder =
+              step.type === 'done'
+                ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
+                : step.type === 'pass' && step.phase === 'collect'
+                  ? 'border-cyan-400/60 bg-cyan-500/10 text-white'
+                  : 'border-indigo-400/40 bg-navy-950/90 text-white';
+            return `
+              <div class="animate-pop px-3.5 py-2.5 sm:px-5 sm:py-3 rounded-2xl border ${cardBorder} font-mono font-bold text-base sm:text-xl shadow-lg flex flex-col items-center min-w-[60px]" style="animation-delay:${idx * 25}ms">
+                <div class="tracking-wide">${highlighted}</div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // Build animated proportional bars HTML
+        const barsHtml = step.array
+          .map((num) => {
+            const heightPct = Math.max(12, Math.round((num / maxVal) * 100));
+            const barBg =
+              step.type === 'done'
+                ? 'linear-gradient(180deg, #34d399 0%, #059669 100%)'
+                : step.type === 'pass' && step.phase === 'group'
+                  ? 'linear-gradient(180deg, #fbbf24 0%, #6366f1 100%)'
+                  : 'linear-gradient(180deg, #38bdf8 0%, #8b5cf6 100%)';
+            return `
+              <div class="flex-1 min-w-[28px] max-w-[68px] flex flex-col items-center justify-end h-full gap-1.5">
+                <span class="text-[11px] sm:text-xs font-mono text-slate-300 font-semibold">${num}</span>
+                <div class="sort-bar w-full rounded-t-xl shadow-lg border-t border-white/25" style="height:${heightPct}%; background:${barBg};"></div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // Optional section: Extracted Digits & Buckets (0-9)
+        let passDetailsHtml = '';
+        if (step.type === 'pass') {
+          const extractedHtml = step.extracted
+            .map(
+              (item) => `
+              <div class="px-3 py-1.5 rounded-xl bg-navy-950/90 border border-slate-700/70 font-mono text-xs sm:text-sm flex items-center gap-1.5">
+                <span class="text-slate-200">${item.num}</span>
+                <span class="text-indigo-400">→</span>
+                <span class="text-amber-300 font-bold">${item.digit}</span>
+              </div>
+            `
+            )
+            .join('');
+
+          const bucketsHtml = step.buckets
+            .map((items, digit) => {
+              const hasItems = items.length > 0;
+              return `
+                <div class="rounded-2xl border border-slate-700/70 bg-navy-950/75 p-2.5 flex flex-col items-center min-h-[104px] transition ${hasItems ? 'bucket-active' : 'opacity-60'}">
+                  <div class="w-full text-center pb-1.5 mb-2 border-b border-slate-700/60 font-mono text-xs font-bold ${hasItems ? 'text-cyan-300' : 'text-slate-500'}">
+                    ${digit}
+                  </div>
+                  <div class="flex flex-col gap-1.5 w-full items-center">
+                    ${
+                      hasItems
+                        ? items
+                            .map(
+                              (val) => `
+                          <span class="w-full text-center py-1 rounded-lg bg-gradient-to-r from-blue-600/35 to-purple-600/35 border border-indigo-400/40 font-mono text-xs font-bold text-white">
+                            ${val}
+                          </span>
+                        `
+                            )
+                            .join('')
+                        : `<span class="text-[11px] text-slate-600 mt-2">–</span>`
+                    }
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          passDetailsHtml = `
+            <div class="mt-6 space-y-5">
+              <div>
+                <h4 class="text-xs uppercase tracking-widest text-amber-300 font-bold mb-2.5">Extracted Digits</h4>
+                <div class="flex flex-wrap gap-2">${extractedHtml}</div>
+              </div>
+              <div>
+                <h4 class="text-xs uppercase tracking-widest text-cyan-300 font-bold mb-2.5">Buckets (0–9) — Order Preserved</h4>
+                <div class="grid grid-cols-5 sm:grid-cols-10 gap-2">${bucketsHtml}</div>
+              </div>
+            </div>
+          `;
+        }
+
+        // Optional section: Final Celebration Banner
+        let doneBannerHtml = '';
+        if (step.type === 'done') {
+          doneBannerHtml = `
+            <div class="relative overflow-hidden mt-6 p-6 rounded-3xl bg-gradient-to-r from-emerald-500/15 via-cyan-500/15 to-indigo-500/15 border border-emerald-400/45 text-center" data-confetti-zone="true">
+              <div class="w-14 h-14 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-400 flex items-center justify-center mb-3 shadow-lg shadow-emerald-500/30">
+                <svg class="w-8 h-8 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <h4 class="text-xl sm:text-2xl font-extrabold text-emerald-300">
+                ${step.explanation}
+              </h4>
+              <div class="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
+                <div class="p-4 rounded-2xl bg-navy-950/80 border border-slate-700/70">
+                  <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1.5">Original Array</div>
+                  <div class="font-mono text-sm sm:text-base text-amber-300 break-words">${step.original.join(', ')}</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/40">
+                  <div class="text-xs uppercase tracking-wider text-emerald-300 font-semibold mb-1.5">Sorted Array</div>
+                  <div class="font-mono text-sm sm:text-base text-emerald-200 font-bold break-words">${step.array.join(', ')}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        const speedLabel = this.speed >= 1500 ? 'Slow' : this.speed <= 700 ? 'Fast' : 'Normal';
+
+        this.mount.innerHTML = `
+          <!-- Header & Progress -->
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+            <div>
+              <span class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${
+                step.type === 'done'
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/40'
+              }">
+                ${step.title}
+              </span>
+              <p class="mt-2 text-slate-300 text-sm sm:text-base">${step.subtitle}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-mono text-slate-400">Step <span class="text-white font-bold">${this.stepIndex + 1}</span> of <span class="text-white font-bold">${total}</span></div>
+              <div class="w-36 h-2 rounded-full bg-slate-800 mt-1.5 overflow-hidden ml-auto">
+                <div class="h-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-300" style="width:${progressPct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Number Cards -->
+          <div class="p-4 sm:p-5 rounded-2xl bg-navy-950/60 border border-slate-700/60">
+            <div class="text-xs uppercase tracking-widest text-slate-400 font-semibold mb-3">
+              ${step.type === 'pass' && step.phase === 'collect' ? 'Rearranged Array' : 'Current Array'}
+            </div>
+            <div class="flex flex-wrap justify-center gap-2.5 sm:gap-3">${cardsHtml}</div>
+          </div>
+
+          <!-- Animated Bars -->
+          <div class="mt-4 p-4 sm:p-5 rounded-2xl bg-navy-950/60 border border-slate-700/60">
+            <div class="h-36 sm:h-44 flex items-end justify-center gap-2 sm:gap-3.5 px-2 pt-4">
+              ${barsHtml}
+            </div>
+          </div>
+
+          ${passDetailsHtml}
+
+          ${step.type !== 'done' ? `
+            <div class="mt-5 px-4 py-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-400/30 text-indigo-100 text-sm sm:text-base flex items-start gap-3">
+              <svg class="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <span>${step.explanation}</span>
+            </div>
+          ` : ''}
+
+          ${doneBannerHtml}
+
+          <!-- Controls Bar -->
+          <div class="mt-6 pt-5 border-t border-slate-700/60 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex flex-wrap gap-2">
+              <button data-action="start" class="btn-primary px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white">
+                Start Sorting
+              </button>
+              <button data-action="prev" class="btn-secondary px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white" ${this.stepIndex === 0 ? 'disabled' : ''}>
+                Previous Step
+              </button>
+              <button data-action="next" class="btn-secondary px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white" ${this.stepIndex === total - 1 ? 'disabled' : ''}>
+                Next Step
+              </button>
+              <button data-action="autoplay" class="btn-secondary px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-cyan-300" ${this.timer ? 'disabled' : ''}>
+                Auto Play
+              </button>
+              <button data-action="pause" class="btn-secondary px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-amber-300" ${!this.timer ? 'disabled' : ''}>
+                Pause
+              </button>
+              <button data-action="reset" class="btn-secondary px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-300">
+                Reset
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <span class="text-xs font-semibold text-slate-400">Speed:</span>
+              <input
+                data-action="speed"
+                type="range"
+                min="400"
+                max="2000"
+                step="100"
+                value="${2400 - this.speed}"
+                class="w-28 sm:w-32"
+              />
+              <span class="text-xs font-mono font-bold text-indigo-300 w-12">${speedLabel}</span>
+            </div>
+          </div>
+        `;
+
+        // Bind controls
+        this.mount.querySelector('[data-action="start"]').onclick = () => this.startSorting();
+        this.mount.querySelector('[data-action="prev"]').onclick = () => this.prevStep();
+        this.mount.querySelector('[data-action="next"]').onclick = () => this.nextStep();
+        this.mount.querySelector('[data-action="autoplay"]').onclick = () => this.autoPlay();
+        this.mount.querySelector('[data-action="pause"]').onclick = () => this.pause();
+        this.mount.querySelector('[data-action="reset"]').onclick = () => this.reset();
+        this.mount.querySelector('[data-action="speed"]').oninput = (e) => {
+          const val = Number(e.target.value);
+          this.setSpeed(2400 - val);
+        };
+
+        // Trigger confetti on completion
+        if (step.type === 'done') {
+          const zone = this.mount.querySelector('[data-confetti-zone="true"]');
+          if (zone) this.triggerConfetti(zone);
+        }
+      }
+    }
+
+    // Strict input parser & validator for Custom Input
+    function parseCustomInput(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) {
+        return { error: 'Input cannot be empty. Please enter comma-separated non-negative integers.' };
+      }
+      const parts = trimmed.split(',');
+      const numbers = [];
+      for (const part of parts) {
+        const token = part.trim();
+        if (!token) {
+          return { error: 'Found an empty value between commas. Check your input formatting.' };
+        }
+        if (token.startsWith('-')) {
+          return { error: `Negative numbers like "${token}" are not supported. Use non-negative integers (0 or greater).` };
+        }
+        if (token.includes('.')) {
+          return { error: `Decimal numbers like "${token}" are not supported. Enter whole integers only.` };
+        }
+        if (!/^\d+$/.test(token)) {
+          return { error: `Invalid input "${token}". Please enter only non-negative integers separated by commas.` };
+        }
+        const num = Number(token);
+        if (!Number.isSafeInteger(num)) {
+          return { error: `Number "${token}" is too large. Please use smaller integers.` };
+        }
+        numbers.push(num);
+      }
+      if (numbers.length > 20) {
+        return { error: 'Please enter up to 20 numbers so the visualization stays clear and readable.' };
+      }
+      return { numbers };
+    }
+
+    // Initialize everything on DOM load
+    document.addEventListener('DOMContentLoaded', () => {
+      // Populate Hero Array Cards
+      const heroArray = document.getElementById('hero-array');
+      heroArray.innerHTML = DEFAULT_ARRAY.map(
+        (num) => `
+          <div class="px-5 py-3 rounded-2xl glass border border-indigo-400/35 font-mono text-xl sm:text-2xl font-bold text-white shadow-lg shadow-indigo-950/60 hover:scale-105 hover:border-cyan-400/60 transition">
+            ${num}
+          </div>
+        `
+      ).join('');
+
+      // Start Learning smooth scroll CTA
+      document.getElementById('start-learning-btn').addEventListener('click', () => {
+        document.getElementById('visualizer').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      // Initialize Main Default Visualizer
+      new RadixVisualizer('main-visualizer-mount', DEFAULT_ARRAY, { isCustom: false });
+
+      // Custom Input Logic
+      const customInput = document.getElementById('custom-input');
+      const customError = document.getElementById('custom-error');
+      const customErrorText = document.getElementById('custom-error-text');
+      const customStats = document.getElementById('custom-stats');
+      const statCount = document.getElementById('stat-count');
+      const statMax = document.getElementById('stat-max');
+      const statPasses = document.getElementById('stat-passes');
+      const customMount = document.getElementById('custom-visualizer-mount');
+
+      let customVisualizer = null;
+
+      function showError(msg) {
+        customErrorText.textContent = msg;
+        customError.classList.remove('hidden');
+      }
+
+      function hideError() {
+        customError.classList.add('hidden');
+      }
+
+      function runCustomSort(nums) {
+        hideError();
+        if (!customVisualizer) {
+          customVisualizer = new RadixVisualizer('custom-visualizer-mount', nums, { isCustom: true });
+        } else {
+          customVisualizer.setArray(nums);
+        }
+        customStats.classList.remove('hidden');
+        statCount.textContent = nums.length;
+        statMax.textContent = customVisualizer.maxNum;
+        statPasses.textContent = customVisualizer.passCount;
+      }
+
+      document.getElementById('btn-sort-custom').addEventListener('click', () => {
+        const result = parseCustomInput(customInput.value);
+        if (result.error) {
+          showError(result.error);
+          return;
+        }
+        runCustomSort(result.numbers);
+      });
+
+      customInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          document.getElementById('btn-sort-custom').click();
+        }
+      });
+
+      document.getElementById('btn-random-custom').addEventListener('click', () => {
+        const count = 6 + Math.floor(Math.random() * 5); // 6 to 10 numbers
+        const randomNums = Array.from({ length: count }, () => Math.floor(Math.random() * 999));
+        customInput.value = randomNums.join(', ');
+        runCustomSort(randomNums);
+      });
+
+      document.getElementById('btn-clear-custom').addEventListener('click', () => {
+        customInput.value = '';
+        hideError();
+        customStats.classList.add('hidden');
+        if (customVisualizer) {
+          customVisualizer.stopAutoPlay();
+          customVisualizer = null;
+        }
+        customMount.innerHTML = '';
+      });
+
+      // Copy Code Button (iframe-safe fallback)
+      const copyBtn = document.getElementById('copy-code-btn');
+      const copyText = document.getElementById('copy-code-text');
+      copyBtn.addEventListener('click', () => {
+        const textarea = document.createElement('textarea');
+        textarea.value = RAW_PYTHON_CODE;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+          document.execCommand('copy');
+          copyText.textContent = 'Copied!';
+          copyBtn.classList.add('border-emerald-400/60', 'text-emerald-300');
+          setTimeout(() => {
+            copyText.textContent = 'Copy Code';
+            copyBtn.classList.remove('border-emerald-400/60', 'text-emerald-300');
+          }, 2000);
+        } catch (err) {
+          copyText.textContent = 'Copy Failed';
+        }
+        document.body.removeChild(textarea);
+      });
+    });
+  </script>
+</body>
+</html>
